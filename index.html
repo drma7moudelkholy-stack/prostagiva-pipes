@@ -1202,7 +1202,9 @@ window.PGGEO=[["القاهرة",["قسم 15 مايو","قسم الأزبكية",
       var go = document.getElementById('askGo');
       if (go) { go.disabled = true; go.textContent = 'ثانية واحدة...'; }
       sendAnswers({
-        product: 'PROSTAGIVA',
+        game: 'prostagiva',
+        gameName: 'بروستاجيفا',
+        gender: '',
         name: name,
         phone: phone,
         governorate: gi >= 0 && GEO[gi] ? GEO[gi][0] : '',
@@ -1210,7 +1212,7 @@ window.PGGEO=[["القاهرة",["قسم 15 مايو","قسم الأزبكية",
         job: fJob.value || '',
         workplace: fWorkplace.value.replace(/\s+/g, ' ').trim(),
         rep: fRep.value || '',
-        productUsed: fProductUsed.value.replace(/\s+/g, ' ').trim(),
+        product: fProductUsed.value.replace(/\s+/g, ' ').trim(),
         moves: state.moves,
         hints: 3 - state.hints,
         at: new Date().toISOString()
@@ -1359,4 +1361,4 @@ window.PGGEO=[["القاهرة",["قسم 15 مايو","قسم الأزبكية",
 
 </script>
 </body>
-          </html>
+      </html>
