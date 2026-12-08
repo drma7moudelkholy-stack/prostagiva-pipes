@@ -212,7 +212,7 @@ canvas#board {
   <header class="top">
     <div class="kicker">لعبة المواسير</div>
     <h1>وصّل الكلمة</h1>
-    <p class="sub">كل حتة ماسورة على شكل حرف. رتّبها ولفّها لحد ما المواسير توصل لبعضها والكلمة تطلع لوحدها.</p>
+    <p class="sub">كل حتة ماسورة على شكل حرف. لفّها في مكانها لحد ما المواسير توصل لبعضها والكلمة تطلع لوحدها.</p>
   </header>
 
   <div class="hud">
@@ -228,7 +228,7 @@ canvas#board {
   </div>
 
   <footer class="foot">
-    <span>دوس على الحتة تلفّها</span><span class="dot">•</span><span>اسحبها فوق غيرها تبدّل مكانها</span>
+    <span>دوس على الحتة تلفّها ٩٠ درجة</span><span class="dot">•</span><span>لما تبقى صح، الميّة تعدّي فيها</span>
   </footer>
 
   <div class="win" id="win">
@@ -362,7 +362,7 @@ canvas#board {
 
   // pieces: one per letter of the word, in word order
   function buildPieces() {
-    return WORD.split('').map(function (ch, i) {
+    var list = WORD.split('').map(function (ch, i) {
       var g = GLYPHS[ch];
       return {
         id: i,
@@ -374,6 +374,12 @@ canvas#board {
         rot: 0
       };
     });
+    // the drain pipe runs at the card's mid height, so the last letter's outlet
+    // has to leave from the middle of its right leg, not from the top
+    var last = list[list.length - 1];
+    last.pout = 'M';
+    last.outJoin = [0.84, 0.5];
+    return list;
   }
 
   // The pipeline must be continuous: out height of a piece == in height of the next.
@@ -430,6 +436,24 @@ canvas#board {
     return order;
   }
 
+  // letters stay in their slots; only the rotation is scrambled
+  function scrambleRotations(seed) {
+    var rand = rng(seed);
+    var pieces = buildPieces();
+    var slots = [];
+    var i;
+    for (i = 1; i < pieces.length; i++) slots.push(i);
+    for (i = slots.length - 1; i > 0; i--) {
+      var j = Math.floor(rand() * (i + 1));
+      var t = slots[i]; slots[i] = slots[j]; slots[j] = t;
+    }
+    var turned = 6;
+    for (i = 0; i < turned && i < slots.length; i++) {
+      pieces[slots[i]].rot = rand() < 0.6 ? 3 : 2;
+    }
+    return pieces;
+  }
+
   function swap(pieces, a, b) {
     var t = pieces[a]; pieces[a] = pieces[b]; pieces[b] = t;
     return pieces;
@@ -457,7 +481,7 @@ canvas#board {
 
   return {
     WORD: WORD, H: H, GLYPHS: GLYPHS,
-    buildPieces: buildPieces, scramble: scramble, swap: swap, rotate: rotate,
+    buildPieces: buildPieces, scramble: scramble, scrambleRotations: scrambleRotations, swap: swap, rotate: rotate,
     flowCount: flowCount, solved: solved, chainOk: chainOk, isWord: isWord,
     swapsNeeded: swapsNeeded, letterAt: letterAt
   };
@@ -495,16 +519,15 @@ canvas#board {
     pieces: [],
     order0: [],
     rot0: [],
-    selected: -1,
     moves: 0,
     hints: 3,
     phase: 'play',
     wetAmt: [],
+    setAmt: [],
     loopAmt: 0,
     drainAmt: 0,
     hint: null,
     hintUntil: 0,
-    drag: null,
     seed: 1,
     burst: 0
   };
@@ -580,25 +603,24 @@ canvas#board {
       p.target = p.angle;
     });
     state.wetAmt = state.pieces.map(function () { return 0; });
+    state.setAmt = state.pieces.map(function (p) { return p.rot % 4 === 0 ? 1 : 0; });
     state.loopAmt = 0;
     state.drainAmt = 0;
   }
 
   function newGame(seed) {
     state.seed = seed;
-    var pieces = C.scramble(seed);
+    var pieces = C.scrambleRotations(seed);
     var order = pieces.map(function (p) { return p.id; });
     var rots = pieces.map(function (p) { return p.rot; });
     state.order0 = order.slice();
     state.rot0 = rots.slice();
     setFrom(order, rots);
-    state.selected = -1;
     state.moves = 0;
     state.hints = 3;
     state.phase = 'play';
     state.hint = null;
     state.hintUntil = 0;
-    state.drag = null;
     state.burst = 0;
     appEl.classList.remove('won');
     winEl.classList.remove('in');
@@ -607,7 +629,6 @@ canvas#board {
 
   function restart() {
     setFrom(state.order0.slice(), state.rot0.slice());
-    state.selected = -1;
     state.moves = 0;
     state.phase = 'play';
     state.hint = null;
@@ -714,7 +735,7 @@ canvas#board {
     var y = card.y + (offY || 0);
     var radius = card.w * 0.22;
     var wet = state.wetAmt[i];
-    var selected = state.selected === i;
+    var set = state.setAmt[i];
     var hinted = state.hint && (state.hint.a === i || state.hint.b === i) && performance.now() < state.hintUntil;
 
     // card
@@ -729,8 +750,8 @@ canvas#board {
 
     ctx.save();
     rr(ctx, x, y, card.w, card.h, radius);
-    ctx.lineWidth = selected ? 2.2 : 1;
-    ctx.strokeStyle = selected ? COLORS.navy : 'rgba(51,64,107,.10)';
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = set > 0.5 ? 'rgba(31,144,200,.45)' : 'rgba(51,64,107,.10)';
     ctx.stroke();
     ctx.restore();
 
@@ -758,6 +779,12 @@ canvas#board {
     strokePath(path, tube, wet > 0.02 ? '#7f8ea6' : COLORS.pipe);
     strokePath(path, tube * 0.46, COLORS.dry);
 
+    if (wet <= 0.02 && set > 0.02) {
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, set) * 0.38;
+      strokePath(path, tube * 0.46, COLORS.water);
+      ctx.restore();
+    }
     if (wet > 0.02) {
       ctx.save();
       ctx.globalAlpha = Math.min(1, wet);
@@ -878,28 +905,9 @@ canvas#board {
     drawDrain(state.drainAmt, t);
     drawSource(true);
 
-    for (var i = 0; i < SLOTS; i++) {
-      if (state.drag && state.drag.active && state.drag.slot === i) continue;
-      drawPiece(i, 0, 0, false);
-    }
+    for (var i = 0; i < SLOTS; i++) drawPiece(i, 0, 0, false);
 
     drawConnectors(flow);
-
-    if (state.drag && state.drag.active) {
-      var d = state.drag;
-      var card = geo.cards[d.slot];
-      var offX = d.x - d.x0;
-      var offY = d.y - d.y0;
-      if (d.hover >= 0 && d.hover !== d.slot) {
-        var hc = geo.cards[d.hover];
-        ctx.save();
-        rr(ctx, hc.x, hc.y, hc.w, hc.h, hc.w * 0.22);
-        ctx.fillStyle = 'rgba(31,144,200,.10)';
-        ctx.fill();
-        ctx.restore();
-      }
-      drawPiece(d.slot, offX, offY, true);
-    }
   }
 
   /* ---------------- interaction ---------------- */
@@ -940,61 +948,20 @@ canvas#board {
     var pt = localPoint(e);
     var slot = hit(pt);
     if (slot < 0) return;
-    state.drag = { slot: slot, x0: pt.x, y0: pt.y, x: pt.x, y: pt.y, active: false, hover: -1 };
-    try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+    act(function () {
+      C.rotate(state.pieces, slot);
+      state.pieces[slot].target += Math.PI / 2;
+    });
   });
-
-  canvas.addEventListener('pointermove', function (e) {
-    var d = state.drag;
-    if (!d) return;
-    var pt = localPoint(e);
-    d.x = pt.x; d.y = pt.y;
-    if (!d.active) {
-      var dist = Math.abs(pt.x - d.x0) + Math.abs(pt.y - d.y0);
-      if (dist > 10) {
-        d.active = true;
-        state.selected = d.slot;
-      }
-    }
-    if (d.active) d.hover = hit(pt);
-  });
-
-  function endDrag(e) {
-    var d = state.drag;
-    if (!d) return;
-    state.drag = null;
-    if (state.phase !== 'play') return;
-
-    if (d.active) {
-      var target = d.hover;
-      if (target >= 0 && target !== d.slot) {
-        act(function () { C.swap(state.pieces, d.slot, target); });
-      }
-      state.selected = -1;
-    } else {
-      act(function () {
-        C.rotate(state.pieces, d.slot);
-        state.pieces[d.slot].target += Math.PI / 2;
-      });
-      state.selected = -1;
-    }
-  }
-
-  canvas.addEventListener('pointerup', endDrag);
-  canvas.addEventListener('pointercancel', function () { state.drag = null; state.selected = -1; });
 
   hintBtn.addEventListener('click', function () {
     if (state.hints <= 0 || state.phase !== 'play') return;
-    var a = -1, b = -1, i;
+    var a = -1, i;
     for (i = 0; i < SLOTS; i++) {
-      if (state.pieces[i].id !== i) { a = i; b = state.pieces[i].id; break; }
-    }
-    if (a < 0) {
-      for (i = 0; i < SLOTS; i++) {
-        if (state.pieces[i].rot % 4 !== 0) { a = i; b = i; break; }
-      }
+      if (state.pieces[i].rot % 4 !== 0) { a = i; break; }
     }
     if (a < 0) return;
+    var b = a;
     state.hints--;
     state.hint = { a: a, b: b };
     state.hintUntil = performance.now() + 2400;
@@ -1020,6 +987,8 @@ canvas#board {
       piece.angle += (piece.target - piece.angle) * Math.min(1, dt * 14);
       var w = flow.wet[i] ? 1 : 0;
       state.wetAmt[i] += (w - state.wetAmt[i]) * Math.min(1, dt * 7);
+      var st = piece.rot % 4 === 0 ? 1 : 0;
+      state.setAmt[i] += (st - state.setAmt[i]) * Math.min(1, dt * 9);
     }
     var lt = flow.loop ? 1 : 0;
     state.loopAmt += (lt - state.loopAmt) * Math.min(1, dt * 6);
@@ -1067,7 +1036,6 @@ canvas#board {
     },
     setOrder: function (order, rots) { setFrom(order, rots); state.moves = 0; paintHud(); },
     rotate: function (i) { act(function () { C.rotate(state.pieces, i); state.pieces[i].target += Math.PI / 2; }); },
-    swapTo: function (i, j) { act(function () { C.swap(state.pieces, i, j); }); },
     flow: flowState
   };
 })();
