@@ -333,6 +333,11 @@ canvas#board {
           <input id="fName" name="name" type="text" autocomplete="name" placeholder="اكتب اسمك">
           <em class="err" data-for="name"></em>
         </div>
+        <div class="fld" data-fld="phone">
+          <label for="fPhone">رقم التليفون</label>
+          <input id="fPhone" name="phone" type="tel" inputmode="numeric" autocomplete="tel" maxlength="11" placeholder="01xxxxxxxxx">
+          <em class="err" data-for="phone"></em>
+        </div>
         <div class="fld" data-fld="gov">
           <label for="fGov">المحافظة</label>
           <select id="fGov" name="gov"><option value="">اختار المحافظة</option></select>
@@ -343,10 +348,35 @@ canvas#board {
           <select id="fMarkaz" name="markaz" disabled><option value="">اختار المحافظة الأول</option></select>
           <em class="err" data-for="markaz"></em>
         </div>
-        <div class="fld" data-fld="clinic">
-          <label for="fClinic">العيادة أو المستشفى</label>
-          <input id="fClinic" name="clinic" type="text" placeholder="اسم المكان اللي بتشتغل فيه">
-          <em class="err" data-for="clinic"></em>
+        <div class="fld" data-fld="job">
+          <label for="fJob">العمل</label>
+          <select id="fJob" name="job">
+            <option value="">اختار</option>
+            <option value="صيدلي">صيدلي</option>
+            <option value="طبيب">طبيب</option>
+            <option value="مساعد">مساعد</option>
+            <option value="غير ذلك">غير ذلك</option>
+          </select>
+          <em class="err" data-for="job"></em>
+        </div>
+        <div class="fld" data-fld="workplace">
+          <label for="fWorkplace">محل العمل</label>
+          <input id="fWorkplace" name="workplace" type="text" placeholder="اسم الصيدلية أو العيادة وعنوانها">
+          <em class="err" data-for="workplace"></em>
+        </div>
+        <div class="fld" data-fld="rep">
+          <label for="fRep">هل بيتابع معاك مندوب من ماش؟</label>
+          <select id="fRep" name="rep">
+            <option value="">اختار</option>
+            <option value="نعم">نعم</option>
+            <option value="لا">لا</option>
+          </select>
+          <em class="err" data-for="rep"></em>
+        </div>
+        <div class="fld" data-fld="productUsed">
+          <label for="fProductUsed">البرودكت إيه؟</label>
+          <input id="fProductUsed" name="productUsed" type="text" placeholder="اكتب اسم البرودكت">
+          <em class="err" data-for="productUsed"></em>
         </div>
         <button class="go" id="askGo" type="submit">كمّل</button>
       </form>
@@ -633,7 +663,11 @@ window.PGGEO=[["القاهرة",["قسم 15 مايو","قسم الأزبكية",
   var fName = document.getElementById('fName');
   var fGov = document.getElementById('fGov');
   var fMarkaz = document.getElementById('fMarkaz');
-  var fClinic = document.getElementById('fClinic');
+  var fPhone = document.getElementById('fPhone');
+  var fJob = document.getElementById('fJob');
+  var fWorkplace = document.getElementById('fWorkplace');
+  var fRep = document.getElementById('fRep');
+  var fProductUsed = document.getElementById('fProductUsed');
 
   var SLOTS = 10;
   var D2A = '٠١٢٣٤٥٦٧٨٩';
@@ -1086,14 +1120,18 @@ window.PGGEO=[["القاهرة",["قسم 15 مايو","قسم الأزبكية",
   }
 
   function clearErrs() {
-    var ks = ['name', 'gov', 'markaz', 'clinic'];
+    var ks = ['name', 'phone', 'gov', 'markaz', 'job', 'workplace', 'rep', 'productUsed'];
     for (var i = 0; i < ks.length; i++) setErr(ks[i], '');
   }
 
   function resetForm() {
     if (!askForm) return;
     fName.value = '';
-    fClinic.value = '';
+    fPhone.value = '';
+    fJob.value = '';
+    fWorkplace.value = '';
+    fRep.value = '';
+    fProductUsed.value = '';
     fGov.value = '';
     fillMarkaz(-1);
     clearErrs();
@@ -1138,7 +1176,15 @@ window.PGGEO=[["القاهرة",["قسم 15 مايو","قسم الأزبكية",
       setErr('markaz', '');
     });
     fName.addEventListener('input', function () { setErr('name', ''); });
-    fClinic.addEventListener('input', function () { setErr('clinic', ''); });
+    fPhone.addEventListener('input', function () {
+      var v = fPhone.value.replace(/\D+/g, '').slice(0, 11);
+      if (v !== fPhone.value) fPhone.value = v;
+      setErr('phone', '');
+    });
+    fJob.addEventListener('change', function () { setErr('job', ''); });
+    fWorkplace.addEventListener('input', function () { setErr('workplace', ''); });
+    fRep.addEventListener('change', function () { setErr('rep', ''); });
+    fProductUsed.addEventListener('input', function () { setErr('productUsed', ''); });
     fMarkaz.addEventListener('change', function () { setErr('markaz', ''); });
 
     askForm.addEventListener('submit', function (e) {
@@ -1146,22 +1192,25 @@ window.PGGEO=[["القاهرة",["قسم 15 مايو","قسم الأزبكية",
       if (state.phase !== 'form') return;
       clearErrs();
       var name = fName.value.replace(/\s+/g, ' ').trim();
-      var clinic = fClinic.value.replace(/\s+/g, ' ').trim();
+      var phone = fPhone.value.replace(/\D+/g, '');
       var gi = fGov.value === '' ? -1 : +fGov.value;
       var bad = null;
       if (name.length < 2) { setErr('name', 'اكتب اسمك'); bad = bad || fName; }
-      if (gi < 0) { setErr('gov', 'اختار المحافظة'); bad = bad || fGov; }
-      if (!fMarkaz.value) { setErr('markaz', 'اختار المركز'); bad = bad || fMarkaz; }
-      if (clinic.length < 2) { setErr('clinic', 'اكتب اسم العيادة أو المستشفى'); bad = bad || fClinic; }
+      if (!/^01[0125][0-9]{8}$/.test(phone)) { setErr('phone', 'اكتب رقم موبايل مصري صح (11 رقم)'); bad = bad || fPhone; }
       if (bad) { try { bad.focus(); } catch (err) {} return; }
 
       var go = document.getElementById('askGo');
       if (go) { go.disabled = true; go.textContent = 'ثانية واحدة...'; }
       sendAnswers({
+        product: 'PROSTAGIVA',
         name: name,
-        governorate: GEO[gi][0],
-        markaz: fMarkaz.value,
-        clinic: clinic,
+        phone: phone,
+        governorate: gi >= 0 && GEO[gi] ? GEO[gi][0] : '',
+        markaz: fMarkaz.value || '',
+        job: fJob.value || '',
+        workplace: fWorkplace.value.replace(/\s+/g, ' ').trim(),
+        rep: fRep.value || '',
+        productUsed: fProductUsed.value.replace(/\s+/g, ' ').trim(),
         moves: state.moves,
         hints: 3 - state.hints,
         at: new Date().toISOString()
@@ -1295,9 +1344,13 @@ window.PGGEO=[["القاهرة",["قسم 15 مايو","قسم الأزبكية",
     showForm: showForm,
     fill: function (o) {
       if (o.name) fName.value = o.name;
+      if (o.phone) fPhone.value = o.phone;
       if (o.gov != null) { fGov.value = String(o.gov); fGov.dispatchEvent(new Event('change')); }
       if (o.markaz) fMarkaz.value = o.markaz;
-      if (o.clinic) fClinic.value = o.clinic;
+      if (o.job) fJob.value = o.job;
+      if (o.workplace) fWorkplace.value = o.workplace;
+      if (o.rep) fRep.value = o.rep;
+      if (o.productUsed) fProductUsed.value = o.productUsed;
     },
     submit: function () { askForm.dispatchEvent(new Event('submit', { cancelable: true })); },
     flow: flowState
@@ -1306,4 +1359,4 @@ window.PGGEO=[["القاهرة",["قسم 15 مايو","قسم الأزبكية",
 
 </script>
 </body>
-</html>
+          </html>
